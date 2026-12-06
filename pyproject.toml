@@ -1,7 +1,7 @@
 [project]
 name = "agente-ventas"
 version = "0.1.0"
-description = "Add your description here"
+description = "Agente de análisis de ventas con LangGraph y MCP"
 readme = "README.md"
 authors = [
     { name = "nicolas-castro-blend", email = "nicolas.castro@blend360.com" }
@@ -16,10 +16,3 @@ dependencies = [
     "pandas>=3.1.2",
     "python-dotenv>=1.2.4",
 ]
-
-[project.scripts]
-agente-ventas = "agente_ventas:main"
-
-[build-system]
-requires = ["uv_build>=0.13.13,<0.14.0"]
-build-backend = "uv_build"
