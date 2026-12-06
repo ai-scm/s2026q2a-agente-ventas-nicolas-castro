@@ -2,7 +2,7 @@
 Agente de análisis de ventas.
 
 Une tres piezas:
-  1. Un LLM (OpenAI) que interpreta la pregunta y decide qué hacer.
+  1. Un LLM (Google Gemini, plan gratuito) que interpreta la pregunta y decide qué hacer.
   2. Un servidor MCP preexistente (mcp-alchemy) que da acceso SQL a data/ventas.db.
   3. Las herramientas propias de src/herramientas.py (gráficos y archivos).
 
@@ -21,7 +21,7 @@ from langchain.agents import create_agent
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_mcp_adapters.tools import load_mcp_tools
-from langchain_openai import ChatOpenAI
+from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.checkpoint.memory import InMemorySaver
 
 from src.herramientas import HERRAMIENTAS
@@ -29,7 +29,7 @@ from src.herramientas import HERRAMIENTAS
 load_dotenv()
 
 RUTA_DB = Path(__file__).resolve().parent.parent / "data" / "ventas.db"
-MODELO = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
+MODELO = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
 
 # Conexión al servidor MCP. "mode=ro" abre la base en solo lectura:
 # el agente puede consultar pero nunca modificar los datos.
@@ -65,7 +65,7 @@ ventas(id, vendedor, sede, producto, cantidad, precio, fecha)
    - Quiere conservar, exportar, descargar o guardar los resultados -> usa `guardar_archivo`.
    Puedes combinar formatos (por ejemplo, tabla + gráfico).
 3. Al usar `generar_grafico` o `guardar_archivo`, pásales TODAS las filas obtenidas en la consulta,
-   con los mismos nombres de columna, como lista de diccionarios.
+   con los mismos nombres de columna, como texto JSON (lista de objetos).
 4. El usuario puede referirse a resultados anteriores ("eso", "ahora en Bogotá", "ponlo en Excel").
    Usa el historial de la conversación para entender a qué se refiere.
 
@@ -115,7 +115,7 @@ async def crear_agente():
         ejecutar_consulta = next(h for h in herramientas_sql if h.name == "execute_query")
 
         prompt = PROMPT_SISTEMA.format(valores=await _valores_existentes(ejecutar_consulta))
-        modelo = ChatOpenAI(model=MODELO, temperature=0)
+        modelo = ChatGoogleGenerativeAI(model=MODELO)  # lee la key de GOOGLE_API_KEY
 
         yield create_agent(
             model=modelo,
@@ -149,4 +149,4 @@ async def preguntar(agente, pregunta: str, conversacion: str = "consola") -> tup
         for llamada in m.tool_calls
         if llamada["name"] == "execute_query"
     ]
-    return mensajes[-1].content, consultas
+    return mensajes[-1].text, consultas

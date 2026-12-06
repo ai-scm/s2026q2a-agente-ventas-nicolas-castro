@@ -1,13 +1,14 @@
 """
 Herramientas (tools) propias del agente: generar gráficos y guardar archivos.
 
-Ambas reciben los datos ya consultados (lista de filas como diccionarios) y
+Ambas reciben los datos ya consultados como texto JSON (lista de filas) y
 guardan el resultado en la carpeta `resultados/` en la raíz del proyecto.
 
 El agente decide cuándo usarlas a partir de la intención del usuario; las
 docstrings de cada tool son lo que el LLM lee para entender qué hace cada una.
 """
 
+import json
 import re
 import unicodedata
 from pathlib import Path
@@ -39,6 +40,14 @@ def _ruta_salida(nombre_archivo: str, extension: str) -> Path:
     return CARPETA_RESULTADOS / f"{nombre}.{extension}"
 
 
+def _a_dataframe(datos: str) -> pd.DataFrame:
+    """Convierte el texto JSON que envía el LLM en un DataFrame."""
+    filas = json.loads(datos)
+    if isinstance(filas, dict):  # una sola fila
+        filas = [filas]
+    return pd.DataFrame(filas)
+
+
 def _formato_numero(valor: float, _pos=None) -> str:
     """Formatea números grandes de forma legible: 1.2 mil M, 350 M, 12 mil."""
     if abs(valor) >= 1e9:
@@ -52,7 +61,7 @@ def _formato_numero(valor: float, _pos=None) -> str:
 
 @tool
 def generar_grafico(
-    datos: list[dict],
+    datos: str,
     columna_x: str,
     columna_y: str,
     tipo: Literal["barras", "barras_horizontales", "lineas"],
@@ -64,7 +73,8 @@ def generar_grafico(
     Úsala cuando el usuario quiera ver los resultados de forma visual.
 
     Args:
-        datos: filas del resultado, por ejemplo [{"producto": "Mouse", "total": 120}, ...].
+        datos: filas del resultado como texto JSON (lista de objetos), por ejemplo
+            '[{"producto": "Mouse", "total": 120}, {"producto": "Monitor", "total": 95}]'.
         columna_x: columna con las categorías o fechas (eje X).
         columna_y: columna numérica a graficar (eje Y).
         tipo: "barras" para comparar categorías, "barras_horizontales" si los
@@ -76,7 +86,10 @@ def generar_grafico(
     Returns:
         Ruta del archivo PNG generado.
     """
-    df = pd.DataFrame(datos)
+    try:
+        df = _a_dataframe(datos)
+    except (json.JSONDecodeError, ValueError):
+        return "Error: 'datos' debe ser un JSON válido con una lista de filas."
     if df.empty or columna_x not in df or columna_y not in df:
         return f"Error: los datos están vacíos o no tienen las columnas '{columna_x}' y '{columna_y}'."
 
@@ -117,7 +130,7 @@ def generar_grafico(
 
 @tool
 def guardar_archivo(
-    datos: list[dict],
+    datos: str,
     nombre_archivo: str,
     formato: Literal["csv", "excel"],
 ) -> str:
@@ -126,14 +139,18 @@ def guardar_archivo(
     Úsala cuando el usuario quiera conservar, exportar o descargar los resultados.
 
     Args:
-        datos: filas del resultado, por ejemplo [{"vendedor": "Ana", "total_ventas": 1500000}, ...].
+        datos: filas del resultado como texto JSON (lista de objetos), por ejemplo
+            '[{"vendedor": "Ana", "total_ventas": 1500000}]'.
         nombre_archivo: nombre corto sin extensión, por ejemplo "ventas_por_vendedor".
         formato: "csv" o "excel". Si el usuario no lo indica, usa "csv".
 
     Returns:
         Ruta del archivo generado.
     """
-    df = pd.DataFrame(datos)
+    try:
+        df = _a_dataframe(datos)
+    except (json.JSONDecodeError, ValueError):
+        return "Error: 'datos' debe ser un JSON válido con una lista de filas."
     if df.empty:
         return "Error: no hay datos para guardar."
 
